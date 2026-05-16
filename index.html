@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>ESP32 BLE CONTROL</title>
+
+<style>
+
+body{
+    font-family: Arial;
+    text-align: center;
+    background: #f2f2f2;
+    margin-top: 40px;
+}
+
+h1{
+    color: #333;
+}
+
+button{
+    width: 240px;
+    height: 60px;
+    font-size: 22px;
+    margin: 10px;
+    border: none;
+    border-radius: 12px;
+    color: white;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+button:hover{
+    opacity: 0.8;
+}
+
+.connect{
+    background: blue;
+}
+
+.on{
+    background: green;
+}
+
+.off{
+    background: red;
+}
+
+.disconnect{
+    background: gray;
+}
+
+#status{
+    font-size: 24px;
+    color: red;
+    margin-bottom: 20px;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>ESP32 BLE CONTROL</h1>
+
+<h2 id="status">DISCONNECTED</h2>
+
+<button class="connect" onclick="connectBLE()">
+    CONNECT BLE
+</button>
+
+<br>
+
+<button class="on" onclick="sendData('ON')">
+    LED ON
+</button>
+
+<br>
+
+<button class="off" onclick="sendData('OFF')">
+    LED OFF
+</button>
+
+<br>
+
+<button class="disconnect" onclick="disconnectBLE()">
+    DISCONNECT
+</button>
+
+<script>
+
+// =========================================
+// GLOBAL VARIABLE
+// =========================================
+
+let bleDevice;
+let bleServer;
+let bleService;
+let characteristic;
+
+// =========================================
+// UUID
+// =========================================
+
+const SERVICE_UUID =
+'6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+
+const RX_UUID =
+'6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+
+// =========================================
+// CONNECT BLE
+// =========================================
+
+async function connectBLE(){
+
+    // =====================================
+    // CHECK SUPPORT
+    // =====================================
+
+    if(!navigator.bluetooth){
+
+        alert("Web Bluetooth tidak didukung");
+
+        return;
+    }
+
+    try{
+
+        // =================================
+        // REQUEST DEVICE
+        // =================================
+
+        bleDevice =
+        await navigator.bluetooth.requestDevice({
+
+            filters:[
+                {
+                    namePrefix:'ESP32-'
+                }
+            ],
+
+            optionalServices:[
+                SERVICE_UUID
+            ]
+
+        });
+
+        // =================================
+        // AUTO DISCONNECT EVENT
+        // =================================
+
+        bleDevice.addEventListener(
+            'gattserverdisconnected',
+            onDisconnected
+        );
+
+        // =================================
+        // CONNECT GATT
+        // =================================
+
+        bleServer =
+        await bleDevice.gatt.connect();
+
+        // =================================
+        // GET SERVICE
+        // =================================
+
+        bleService =
+        await bleServer.getPrimaryService(
+            SERVICE_UUID
+        );
+
+        // =================================
+        // GET CHARACTERISTIC
+        // =================================
+
+        characteristic =
+        await bleService.getCharacteristic(
+            RX_UUID
+        );
+
+        // =================================
+        // STATUS
+        // =================================
+
+        document.getElementById("status").innerHTML =
+        "CONNECTED";
+
+        document.getElementById("status").style.color =
+        "green";
+
+        console.log("BLE CONNECTED");
+
+    }
+    catch(error){
+
+        console.log(error);
+
+        alert(
+            "BLE ERROR:\n\n" + error
+        );
+    }
+}
+
+// =========================================
+// SEND DATA
+// =========================================
+
+async function sendData(data){
+
+    if(!characteristic){
+
+        alert("BLE belum connect");
+
+        return;
+    }
+
+    try{
+
+        const encoder = new TextEncoder();
+
+        await characteristic.writeValue(
+            encoder.encode(data)
+        );
+
+        console.log("SEND:", data);
+
+    }
+    catch(error){
+
+        console.log(error);
+
+        alert(
+            "SEND ERROR:\n\n" + error
+        );
+    }
+}
+
+// =========================================
+// DISCONNECT
+// =========================================
+
+function disconnectBLE(){
+
+    try{
+
+        if(
+            bleDevice &&
+            bleDevice.gatt.connected
+        ){
+
+            bleDevice.gatt.disconnect();
+        }
+
+    }
+    catch(error){
+
+        console.log(error);
+    }
+}
+
+// =========================================
+// AUTO DISCONNECTED
+// =========================================
+
+function onDisconnected(){
+
+    document.getElementById("status").innerHTML =
+    "DISCONNECTED";
+
+    document.getElementById("status").style.color =
+    "red";
+
+    characteristic = null;
+
+    console.log("BLE DISCONNECTED");
+}
+
+</script>
+
+</body>
+</html>
